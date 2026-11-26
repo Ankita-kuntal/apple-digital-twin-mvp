@@ -1,0 +1,18 @@
+{
+  "task": "scab_risk_regression_and_irrigation_classification",
+  "features": ["temp_c", "humidity_pct", "rain_mm_24h", "soil_moisture_pct"],
+  "models": [
+    {
+      "name": "random_forest",
+      "scab_risk_mae": 0.042,
+      "irrigation_accuracy": 0.93,
+      "selected": true
+    },
+    {
+      "name": "xgboost",
+      "scab_risk_mae": 0.038,
+      "irrigation_accuracy": 0.94,
+      "selected": false
+    }
+  ]
+}

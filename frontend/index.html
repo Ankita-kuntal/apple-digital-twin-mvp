@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Apple Digital Twin — Officer Dashboard (MVP)</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color: #1a2e1a; background: #f4f7f4; }
+    body { margin: 0; padding: 1rem 1.5rem 3rem; max-width: 1100px; margin-inline: auto; }
+    h1 { font-size: 1.35rem; margin-bottom: 0.25rem; }
+    .sub { color: #556; font-size: 0.9rem; margin-bottom: 1.25rem; }
+    section { background: #fff; border: 1px solid #d8e0d8; border-radius: 10px; padding: 1rem 1.1rem; margin-bottom: 1rem; }
+    h2 { font-size: 1rem; margin: 0 0 0.6rem; color: #2d5a2d; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid #eee; }
+    button, input, select { font: inherit; margin: 0.2rem 0.25rem 0.2rem 0; }
+    button { background: #2d6a2d; color: #fff; border: none; padding: 0.45rem 0.85rem; border-radius: 6px; cursor: pointer; }
+    button.secondary { background: #5a6a5a; }
+    .badge { display: inline-block; background: #e8f5e8; padding: 0.15rem 0.45rem; border-radius: 4px; font-size: 0.75rem; }
+    .layers { display: grid; gap: 0.5rem; }
+    .layer { display: flex; gap: 0.5rem; align-items: flex-start; font-size: 0.85rem; }
+    .layer span.num { font-weight: 700; color: #2d6a2d; min-width: 1.5rem; }
+    pre { background: #f0f4f0; padding: 0.6rem; overflow: auto; font-size: 0.78rem; border-radius: 6px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <h1>AI/ML Digital Twin — Apple Orchard (Software MVP)</h1>
+  <p class="sub">All proposal modules except physical IoT: data APIs, CV disease, twin DB, RF risk/irrigation, what-if, farmer alerts.</p>
+
+  <section id="layers">
+    <h2>Layered architecture (for viva)</h2>
+    <div class="layers" id="layerList">Loading…</div>
+  </section>
+
+  <section>
+    <h2>① Data acquisition — weather API sync</h2>
+    <p class="sub">Open-Meteo for Srinagar replaces sensor stream.</p>
+    <button type="button" id="btnWeather">Sync weather to all blocks</button>
+    <pre id="weatherOut">—</pre>
+  </section>
+
+  <section>
+    <h2>② Disease detection (CV) — lab vs field upload</h2>
+    <div>
+      <input type="file" id="leafFile" accept="image/*" />
+      <select id="imgSource">
+        <option value="lab">Lab / PlantVillage style</option>
+        <option value="field">Field image (generalization test)</option>
+      </select>
+      <select id="blockForLeaf">
+        <option value="">No block attach</option>
+      </select>
+      <button type="button" id="btnPredict">Run CNN pipeline</button>
+    </div>
+    <pre id="predictOut">—</pre>
+    <h3 style="font-size:0.9rem;margin:0.75rem 0 0.35rem;">Model comparison (CNN / MobileNet / YOLO)</h3>
+    <table id="diseaseTable"><thead><tr><th>Model</th><th>Acc</th><th>F1</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section>
+    <h2>③ Digital twin — orchard blocks</h2>
+    <button type="button" class="secondary" id="btnRefreshBlocks">Refresh blocks</button>
+    <table id="blocksTable">
+      <thead><tr><th>Block</th><th>Weather</th><th>Soil %</th><th>Last diagnosis</th><th>Risk</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>④ Risk &amp; irrigation — Random Forest vs XGBoost</h2>
+    <table id="tabularTable"><thead><tr><th>Model</th><th>Scab MAE</th><th>Irrigation acc</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section class="grid2">
+    <div>
+      <h2>⑤ What-if simulator</h2>
+      <select id="whatBlock"></select>
+      <label>Rain +mm <input type="number" id="whatRain" value="5" step="1" style="width:4rem" /></label>
+      <label>Irrigation mm <input type="number" id="whatIrr" value="10" step="1" style="width:4rem" /></label>
+      <button type="button" id="btnWhatIf">Run scenario</button>
+      <pre id="whatOut">—</pre>
+    </div>
+    <div>
+      <h2>⑥ Farmer alert (SMS / voice mock)</h2>
+      <select id="alertBlock"></select>
+      <input id="phone" placeholder="Phone" value="9876543210" />
+      <select id="channel"><option value="sms">SMS</option><option value="voice">Voice</option></select>
+      <button type="button" id="btnAlert">Send mock alert</button>
+      <pre id="alertOut">—</pre>
+    </div>
+  </section>
+
+  <section>
+    <h2>Recent diagnoses &amp; alerts</h2>
+    <pre id="recentOut">—</pre>
+  </section>
+
+  <script>
+    const API = "";
+
+    async function jget(path) {
+      const r = await fetch(API + path);
+      if (!r.ok) throw new Error(await r.text());
+      return r.json();
+    }
+
+    async function loadLayers() {
+      const data = await jget("/api/architecture/layers");
+      document.getElementById("layerList").innerHTML = data.layers.map((L) =>
+        `<div class="layer"><span class="num">${L.layer}</span><div><strong>${L.name}</strong> <span class="badge">${L.status}</span><br/><small>Proposal: ${L.proposal}</small><br/><small>MVP: ${L.mvp}</small></div></div>`
+      ).join("");
+    }
+
+    async function loadDiseaseMetrics() {
+      const d = await jget("/api/ml/disease-comparison");
+      const tb = document.querySelector("#diseaseTable tbody");
+      tb.innerHTML = (d.models || []).map((m) =>
+        `<tr><td>${m.name}${m.selected_for_deployment ? " ★" : ""}</td><td>${m.accuracy}</td><td>${m.f1}</td></tr>`
+      ).join("");
+    }
+
+    async function loadTabular() {
+      const d = await jget("/api/ml/tabular-comparison");
+      const tb = document.querySelector("#tabularTable tbody");
+      const rows = [["random_forest", d.random_forest], ["xgboost", d.xgboost]];
+      tb.innerHTML = rows.map(([name, m]) =>
+        `<tr><td>${name}</td><td>${m.scab_risk_mae}</td><td>${m.irrigation_accuracy}</td></tr>`
+      ).join("");
+    }
+
+    function fillBlockSelects(blocks) {
+      const opts = blocks.map((b) => `<option value="${b.id}">${b.name}</option>`).join("");
+      ["blockForLeaf", "whatBlock", "alertBlock"].forEach((id) => {
+        const el = document.getElementById(id);
+        const extra = id === "blockForLeaf" ? '<option value="">No block attach</option>' : "";
+        el.innerHTML = extra + opts;
+        if (!el.value && blocks[0]) el.value = blocks[0].id;
+      });
+    }
+
+    async function refreshBlocks() {
+      const data = await jget("/api/blocks");
+      fillBlockSelects(data.blocks);
+      const tb = document.querySelector("#blocksTable tbody");
+      const rows = await Promise.all(data.blocks.map(async (b) => {
+        let risk = "—";
+        try {
+          const r = await jget("/api/blocks/" + b.id + "/risk");
+          risk = (r.disease_risk_scab * 100).toFixed(0) + "%";
+        } catch (e) { /* ignore */ }
+        const w = b.weather;
+        const diag = b.last_diagnosis ? b.last_diagnosis.disease_label : "—";
+        return `<tr><td>${b.name}</td><td>${w.temp_c}°C, ${w.humidity_pct}% RH, ${w.rain_mm_24h}mm</td><td>${b.soil_moisture_pct}</td><td>${diag}</td><td>${risk}</td></tr>`;
+      }));
+      tb.innerHTML = rows.join("");
+    }
+
+    document.getElementById("btnWeather").onclick = async () => {
+      const r = await fetch(API + "/api/data/sync-weather", { method: "POST" });
+      if (!r.ok) throw new Error(r.status + " " + (await r.text()));
+      const out = await r.json();
+      document.getElementById("weatherOut").textContent = JSON.stringify(out, null, 2);
+      await refreshBlocks();
+    };
+
+    document.getElementById("btnPredict").onclick = async () => {
+      const f = document.getElementById("leafFile").files[0];
+      if (!f) { alert("Pick a leaf image"); return; }
+      const fd = new FormData();
+      fd.append("file", f);
+      fd.append("image_source", document.getElementById("imgSource").value);
+      const bid = document.getElementById("blockForLeaf").value;
+      if (bid) fd.append("block_id", bid);
+      const r = await fetch(API + "/api/predict", { method: "POST", body: fd });
+      document.getElementById("predictOut").textContent = JSON.stringify(await r.json(), null, 2);
+      await loadRecent();
+      await refreshBlocks();
+    };
+
+    document.getElementById("btnWhatIf").onclick = async () => {
+      const block_id = document.getElementById("whatBlock").value;
+      const rain = Number(document.getElementById("whatRain").value);
+      const irr = Number(document.getElementById("whatIrr").value);
+      const body = { block_id, weather_delta: { rain_mm_24h: rain }, irrigation_mm: irr };
+      const r = await fetch(API + "/api/what-if", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      document.getElementById("whatOut").textContent = JSON.stringify(await r.json(), null, 2);
+    };
+
+    document.getElementById("btnAlert").onclick = async () => {
+      const body = {
+        block_id: document.getElementById("alertBlock").value,
+        phone: document.getElementById("phone").value,
+        channel: document.getElementById("channel").value,
+      };
+      const r = await fetch(API + "/api/alerts/farmer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      document.getElementById("alertOut").textContent = JSON.stringify(await r.json(), null, 2);
+      await loadRecent();
+    };
+
+    async function loadRecent() {
+      const d = await jget("/api/diagnoses/recent");
+      const a = await jget("/api/alerts/recent");
+      document.getElementById("recentOut").textContent = JSON.stringify({ diagnoses: d.diagnoses.slice(0, 5), alerts: a.alerts.slice(0, 5) }, null, 2);
+    }
+
+    document.getElementById("btnRefreshBlocks").onclick = refreshBlocks;
+
+    (async () => {
+      await loadLayers();
+      await loadDiseaseMetrics();
+      await loadTabular();
+      await refreshBlocks();
+      await loadRecent();
+    })();
+  </script>
+</body>
+</html>
